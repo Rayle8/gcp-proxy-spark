@@ -28,7 +28,7 @@ def handler(manifest, state_path, status=None):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
             for key, value in (extra or {}).items():
                 self.send_header(key, value)
             self.end_headers()
@@ -40,15 +40,8 @@ def handler(manifest, state_path, status=None):
 
         def do_GET(self):
             url = urlsplit(self.path)
-            assets = {"/traffic": ("traffic.html", "text/html; charset=utf-8"),
-                      "/traffic.js": ("traffic.js", "application/javascript"),
-                      "/traffic.css": ("traffic.css", "text/css")}
-            if url.path in assets:
-                filename, mime = assets[url.path]
-                self.reply(200, Path(__file__).with_name("assets").joinpath(filename).read_bytes(), mime)
-                return
             is_sub = url.path.startswith("/sub/")
-            if not is_sub and url.path != "/api/traffic":
+            if not is_sub and url.path != "/healthz":
                 self.reply(404, b'{"error":"not found"}')
                 return
             try:
@@ -68,7 +61,8 @@ def handler(manifest, state_path, status=None):
                 # Root collector samples the service state alongside the counters.
                 report = public_report(state, m, service_active=status() if status else state.get("service_active"))
                 if not is_sub:
-                    self.reply(200, json.dumps(report).encode())
+                    self.reply(200, json.dumps({"stale": report["stale"], "service_active": report["service_active"],
+                                                "updated_at": report["updated_at"]}).encode())
                 elif report["stale"] or report["service_active"] is not True:
                     self.reply(503, b'{"error":"service or accounting not ready"}')
                 else:

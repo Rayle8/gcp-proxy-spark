@@ -1,6 +1,6 @@
 # GCP Proxy Spark
 
-每台机器，一组节点，一个托管订阅，一张清楚的流量页。
+每台机器，一组节点，一个托管订阅，一套透明的流量统计。
 
 从基于 [sing-box-yg](https://github.com/yonggekkk/sing-box-yg) 的实际 GCP 部署经验整理而来：保留五类协议与轻量部署思路，重新组织配置生成、订阅托管、双栈流量统计与 Agent 操作流程。不是上游官方版本，也不是多服务器管理面板。
 
@@ -12,7 +12,7 @@
 - **Clash mode**：针对锁定版本的 Mihomo 生成兼容节点及 YAML，整合选择组与自动选择组。
 - **每机订阅托管**：同一随机令牌，三种输出格式，不经第三方转换器。
 - **无需域名**：IP HTTPS 证书与自动续期；证书失败时停止，不降级 HTTP。
-- **公开流量页**：单机本月上传、下载、协议占比、运行状态、更新时间与下次重置。
+- **最小公网暴露**：HTTPS 仅转发 `/sub/` 随机令牌订阅路径，其余路径（含 `/traffic`）对公网一律返回 404；单机本月上传、下载总量通过订阅响应头同步给客户端。
 - **200 GB 参考额度**：前 200 GB 为高速流量参考额度，只展示和提醒，**不自动限速、不停服、不是 GCP 免费额度**。
 - **部署可审阅**：先检查、展示计划，再明确确认；保留旧版本和状态，支持回退。
 
@@ -44,8 +44,6 @@ python3 -m venv .venv
 .venv/bin/spark fetch mihomo --directory .cache/bin
 .venv/bin/python -m tests.native_check --connections
 ```
-
-本地页面预览：`.venv/bin/python -m tests.preview`，打开 `http://127.0.0.1:9187/traffic`；仅使用模拟数据。
 
 下载只使用 `spark/versions.json` 锁定的 GitHub 官方发行包与 SHA256；摘要不匹配会拒绝使用。macOS arm64 支持开发验证，不支持服务器部署。
 
@@ -81,7 +79,7 @@ sudo spark apply --manifest /root/spark-private/manifest.json --email YOUR_EMAIL
 
 不要将以上占位符直接执行。首次部署须先按手册准备运行环境，`inspect` 会拒绝缺少依赖或存在冲突的机器。
 
-## 获取订阅与流量页
+## 获取订阅
 
 部署成功不会自动把令牌打印到日志。需要时在私人终端执行：
 
@@ -91,7 +89,7 @@ sudo spark urls --manifest /opt/gcp-proxy-spark/current/manifest.json
 
 同一令牌通过 `?format=singbox`、`?format=clash`、`?format=shadowrocket` 获取不同载荷。没有一个载荷能通用所有客户端。sing-box 输出是本地 mixed 代理配置，不自动接管设备 TUN/VPN；移动端可能需要在客户端启用 VPN/TUN 设置。
 
-公开页面：`https://YOUR_PUBLIC_IP/traffic`。它没有登录，只公开协议汇总，不提供管理或命令执行接口。订阅地址相当于密码，不要贴在 issue、截图或公开日志里。
+公网 HTTPS 仅开放 `/sub/<令牌>` 订阅接口，不提供公开流量页面（访问 `/traffic` 等其他路径对公网一律返回 404）。订阅地址相当于密码，不要贴在 issue、截图或公开日志里。
 
 ## 流量口径与限制
 

@@ -53,7 +53,12 @@ def main():
     try:
         with patch.object(deploy, "run", side_effect=run), patch.object(deploy, "fetch", side_effect=fetch):
             first = deploy._apply(m, "test@example.com")
-            print("PASS real systemd + nginx installation, TLS SAN/chain, private credential loading", flush=True)
+            for hidden_path in ("/traffic", "/api/traffic", "/healthz"):
+                code = real_run(["curl", "--silent", "--show-error", "--output", "/dev/null", "--write-out", "%{http_code}",
+                                 "--noproxy", "*", "--connect-to", "192.0.2.1:443:127.0.0.1:443",
+                                 f"https://192.0.2.1{hidden_path}"], timeout=10).stdout.strip()
+                assert code == "404", f"Expected 404 for {hidden_path}, got {code}"
+            print("PASS real systemd + nginx installation, TLS SAN/chain, private credential loading, public 404 on non-sub paths", flush=True)
             old_release = deploy.CURRENT.resolve()
             updated = copy.deepcopy(m)
             updated["region"] = "CI-UPGRADE"

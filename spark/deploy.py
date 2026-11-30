@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from urllib.error import HTTPError
 from urllib.request import build_opener, ProxyHandler
 
 from .core import CERT, atomic_json, load, selected, server_config
@@ -237,13 +238,14 @@ def nginx_config(m, tls):
  error_log /dev/null crit;
  client_max_body_size 1k;
  add_header Referrer-Policy no-referrer always;
- location / {
+ location /sub/ {
    limit_except GET HEAD { deny all; }
    limit_req zone=spark_rate burst=20 nodelay;
    proxy_pass http://127.0.0.1:9105;
    proxy_set_header Host localhost;
    proxy_read_timeout 15s;
  }
+ location / { return 404; }
 }
 """
     return head + http + https.replace("127.0.0.1:9105", f'127.0.0.1:{m.get("exporter_port", 9105)}')
@@ -317,12 +319,23 @@ def health(m):
     for service in ("spark-proxy", "spark-web", "spark-traffic"):
         if not active(service):
             raise RuntimeError(f"Service not active: {service}")
-    # Verify local Nginx, certificate chain AND IP SAN without depending on NAT hairpin.
+    # Verify local Nginx, certificate chain, IP SAN and /sub/ upstream wiring without exposing credentials.
     host = f'[{m["address"]}]' if ":" in m["address"] else m["address"]
-    run(["curl", "--fail", "--silent", "--show-error", "--noproxy", "*", "--connect-to",
-         f"{host}:443:127.0.0.1:443", f"https://{host}/api/traffic"], timeout=15)
-    with build_opener(ProxyHandler({})).open(f'http://127.0.0.1:{m.get("exporter_port", 9105)}/api/traffic', timeout=5) as r:
-        report = json.load(r)
+    code = run(["curl", "--silent", "--show-error", "--output", "/dev/null", "--write-out", "%{http_code}",
+                "--noproxy", "*", "--connect-to", f"{host}:443:127.0.0.1:443", f"https://{host}/sub/probe"], timeout=15).stdout.strip()
+    if code != "404":
+        raise RuntimeError(f"Unexpected HTTPS probe status: {code}")
+    opener = build_opener(ProxyHandler({}))
+    base = f'http://127.0.0.1:{m.get("exporter_port", 9105)}'
+    try:
+        with opener.open(base + "/healthz", timeout=5) as r:
+            report = json.load(r)
+    except HTTPError as error:
+        error.close()
+        if error.code != 404:
+            raise
+        with opener.open(base + "/api/traffic", timeout=5) as r:
+            report = json.load(r)
     if report["stale"] or not report["service_active"]:
         raise RuntimeError("Accounting/service is not healthy")
 

@@ -58,12 +58,21 @@ class WebTests(unittest.TestCase):
             self.assertGreater(int(r.headers["Content-Length"]), 0)
             self.assertEqual(r.read(), b"")
 
-    def test_public_page_and_api_sanitized(self):
-        for path in ("/traffic", "/api/traffic", "/traffic.js", "/traffic.css"):
-            with self.get(path) as r:
-                body = r.read()
-                self.assertNotIn(self.m["subscription_token"].encode(), body)
-                self.assertNotIn(b"192.0.2.1", body)
+    def test_traffic_page_and_legacy_routes_return_404(self):
+        for path in ("/traffic", "/api/traffic", "/traffic.js", "/traffic.css", "/"):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as e:
+                self.get(path)
+            self.assertEqual(e.exception.code, 404)
+            e.exception.close()
+
+    def test_healthz_sanitized(self):
+        with self.get("/healthz") as r:
+            body = r.read()
+            self.assertNotIn(self.m["subscription_token"].encode(), body)
+            self.assertNotIn(b"192.0.2.1", body)
+            data = json.loads(body)
+            self.assertFalse(data["stale"])
+            self.assertTrue(data["service_active"])
 
     def test_not_ready_503(self):
         self.state.unlink()
@@ -72,7 +81,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(e.exception.code, 503)
         e.exception.close()
 
-    def test_stale_blocks_subscription_but_public_reports(self):
+    def test_stale_blocks_subscription_but_healthz_reports(self):
         s = json.loads(self.state.read_text())
         s["updated_at"] -= 1000
         atomic_json(self.state, s)
@@ -80,7 +89,7 @@ class WebTests(unittest.TestCase):
             self.get(self.sub)
         self.assertEqual(e.exception.code, 503)
         e.exception.close()
-        with self.get("/api/traffic") as r:
+        with self.get("/healthz") as r:
             self.assertTrue(json.load(r)["stale"])
 
     def test_bad_format_and_traversal(self):

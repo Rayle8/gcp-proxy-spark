@@ -6,7 +6,7 @@ Claude Code 与 Codex 共用本文件（Claude Code 经 `.claude/CLAUDE.md` 导�
 
 | 路径 | 内容 |
 |---|---|
-| `spark/` | Python 包：配置生成 `core.py`、部署 `deploy.py`、流量 `traffic.py`、订阅/页面 `web.py`、锁定版本 `versions.json`、页面资源 `assets/` |
+| `spark/` | Python 包：配置生成 `core.py`、部署 `deploy.py`、流量 `traffic.py`、订阅与内部健康检查 `web.py`、锁定版本 `versions.json` |
 | `tests/` | 单元/HTTP 测试、原生与实连 `native_check.py`、隔离计数 `linux_counters.py`、生命周期 `hosted_deploy.py`、发布审计 `release_audit.py` |
 | `docs/` | `agent-handoff.md` 交接流程、`deployment.md`、`traffic.md`、`compatibility.md`、`verification.md`、`notice.md` 来源说明 |
 | `scripts/` | 专用机依赖准备 `prepare-host.sh` |

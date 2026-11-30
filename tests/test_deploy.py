@@ -42,13 +42,17 @@ class DeployTests(unittest.TestCase):
     def test_health_reads_accounting_and_rejects_stale(self):
         for stale in (False, True):
             with patch.object(deploy, "check_cert"), patch.object(deploy, "active", return_value=True), \
-                 patch.object(deploy, "run"), patch.object(deploy, "build_opener") as opener:
+                 patch.object(deploy, "run", return_value=SimpleNamespace(stdout="404")), patch.object(deploy, "build_opener") as opener:
                 opener.return_value.open.return_value = io.BytesIO(json.dumps({"stale": stale, "service_active": True}).encode())
                 if stale:
                     with self.assertRaises(RuntimeError):
                         deploy.health(fixture())
                 else:
                     deploy.health(fixture())
+        with patch.object(deploy, "check_cert"), patch.object(deploy, "active", return_value=True), \
+             patch.object(deploy, "run", return_value=SimpleNamespace(stdout="502")):
+            with self.assertRaises(RuntimeError):
+                deploy.health(fixture())
 
     def test_refuses_unconfirmed_apply(self):
         with self.assertRaises(ValueError):
@@ -62,6 +66,9 @@ class DeployTests(unittest.TestCase):
         self.assertIn("access_log off", https)
         self.assertIn("error_log /dev/null", https)
         self.assertIn("limit_req", https)
+        self.assertIn("location /sub/ {", https)
+        self.assertIn("location / { return 404; }", https)
+        self.assertNotIn("/traffic", https)
         self.assertNotIn("skip", https)
 
     def test_units_use_private_credentials_loopback_and_timers(self):
