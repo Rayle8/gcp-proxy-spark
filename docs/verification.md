@@ -8,6 +8,23 @@ sing-box 1.13.19 → 1.13.21、Mihomo 1.19.32 → 1.19.33（同系列补丁版�
 macOS arm64 / Python 3.14：36 项单元/HTTP 测试、两种模式原生校验、10 条本机实连通过（当前单元测试 39 项）；Linux 结果以对应 CI 为准。
 未重新进行公网部署、证书签发或客户端真机验收。CI actions 更新为 Node 24 版本，ruff 0.17.3。
 
+## Clash 内建 DNS 与 Sniffer（2026-12-09）
+
+`?format=clash` 的 YAML 现在由结构化对象生成顶层 `dns`（`enable: true`、`ipv6: false`、
+`enhanced-mode: fake-ip`、`fake-ip-range: 198.18.0.1/16`、`fake-ip-filter`、公共
+DoT/DoH 解析器、`fallback` 与 `fallback-filter`）和 `sniffer`（HTTP/TLS/QUIC、
+`parse-pure-ip`、`force-dns-mapping`、`override-destination`）。`singbox_config()` 与
+`shadowrocket_uris()` 的输出保持逐字节不变，由 `tests/test_clash_payload.py` 中的固定期望断言。
+
+本地验证（macOS arm64 / Python 3.13.5）：50 项单元/HTTP 测试通过；Mihomo 1.19.33 `-t`
+原生校验通过，sing-box 1.13.21 服务端/客户端校验通过，两种模式共 10 条本机回环代理请求通过；
+`python -m tests.release_audit` 通过。`223.5.5.5` 是 mihomo `default-nameserver` 要求的公共
+AliDNS 解析器地址，已在 `tests/release_audit.py` 以精确值白名单放行，其余公网 IP 检查不变。
+
+未验证：Clash Party、Clash Verge 等 GUI 客户端的真机导入，以及 TUN 下 fake-ip 与嗅探的实际
+分流效果；不能把原生配置校验等同于所有客户端或所有网络已验证。sing-box 与 Shadowrocket
+载荷未改动，原有结论不变。
+
 ## 后续授权的并行部署验收（2026-10-21）
 
 用户单独授权后，在已有 Debian 12 服务器部署独立 Clash 分组，未接管旧服务。

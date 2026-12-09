@@ -1,5 +1,6 @@
 """Validated manifest and structured server/client renderers. No production data."""
 import base64
+import copy
 import ipaddress
 import json
 import os
@@ -21,6 +22,56 @@ CAPABILITIES = {"singbox": set(PROTOCOLS), "clash": set(PROTOCOLS),
 PORTS = dict(zip(PROTOCOLS, (24443, 24444, 24445, 24446, 24447)))
 CERT = "/etc/letsencrypt/live/proxy-spark/fullchain.pem"
 KEY = "/etc/letsencrypt/live/proxy-spark/privkey.pem"
+
+# Built-in Clash/Mihomo DNS. Every value here is a public client-side resolver
+# (AliDNS, DNSPod, Google DNS) shipped to the subscriber, not our infrastructure.
+# mihomo only accepts plain IPs in default-nameserver, hence the literal 223.5.5.5;
+# tests/release_audit.py allowlists exactly that resolver value.
+CLASH_DNS = {
+    "enable": True,
+    "ipv6": False,
+    "enhanced-mode": "fake-ip",
+    "fake-ip-range": "198.18.0.1/16",
+    "fake-ip-filter": [
+        "*.lan",
+        "*.local",
+        "+.local",
+        "*.localdomain",
+        "*.home.arpa",
+        "localhost.ptlogin2.qq.com",
+        "+.msftconnecttest.com",
+        "+.msftncsi.com",
+        "time.*.com",
+        "ntp.*.com",
+        "+.ntp.org",
+    ],
+    "default-nameserver": ["tls://223.5.5.5"],
+    "nameserver": ["https://doh.pub/dns-query"],
+    "proxy-server-nameserver": ["https://doh.pub/dns-query"],
+    "nameserver-policy": {"geosite:cn": "https://doh.pub/dns-query"},
+    "fallback": ["https://dns.google/dns-query"],
+    "fallback-filter": {
+        "geoip": True,
+        "geoip-code": "CN",
+        "ipcidr": ["240.0.0.0/4", "0.0.0.0/32"],
+        "domain": ["+.google.com", "+.youtube.com", "+.googleapis.com",
+                   "+.googleusercontent.com", "+.ggpht.com", "+.googlevideo.com"],
+    },
+}
+
+# Built-in Clash/Mihomo sniffer so sniffed destinations and fake-ip mappings
+# line up with the DNS section above without asking users to toggle it on.
+CLASH_SNIFFER = {
+    "enable": True,
+    "parse-pure-ip": True,
+    "force-dns-mapping": True,
+    "override-destination": True,
+    "sniff": {
+        "HTTP": {"ports": [80, "8080-8880"]},
+        "TLS": {"ports": [443, 8443]},
+        "QUIC": {"ports": [443, 8443]},
+    },
+}
 
 
 def atomic_json(path, value, mode=0o600):
@@ -223,6 +274,7 @@ def clash_config(m):
     if not names:
         raise ValueError("No published nodes")
     return {"mixed-port": 2080, "allow-lan": False, "mode": "rule", "log-level": "warning",
+            "dns": copy.deepcopy(CLASH_DNS), "sniffer": copy.deepcopy(CLASH_SNIFFER),
             "proxies": out, "proxy-groups": [{"name": "Proxy", "type": "select", "proxies": ["Auto"] + names},
             {"name": "Auto", "type": "url-test", "proxies": names, "url": "https://www.gstatic.com/generate_204", "interval": 300}],
             "rules": ["MATCH,Proxy"]}

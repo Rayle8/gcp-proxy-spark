@@ -11,6 +11,10 @@ REQUIRED = ROOT_FILES | {"docs/notice.md", ".github/SECURITY.md", "docs/agent-ha
 PATTERNS = [r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", r"gh[pousr]_[A-Za-z0-9]{30,}",
             r"AKIA[0-9A-Z]{16}", r"AIza[0-9A-Za-z_-]{35}", r'"type"\s*:\s*"service_account"',
             r"https?://[^\s]+/sub/[A-Za-z0-9_-]{32,}"]
+# Public DNS resolver IPs that are rendered into the client subscription as
+# configuration, not our infrastructure. Exact values only; everything else
+# is still rejected by the public-IP scan below.
+DNS_RESOLVER_IPS = {"223.5.5.5": "AliDNS public resolver (mihomo default-nameserver)"}
 
 
 def main():
@@ -34,6 +38,8 @@ def main():
             except ValueError:
                 continue
             if ip.is_global:
+                if match in DNS_RESOLVER_IPS:
+                    continue
                 errors.append(f"Unexpected public IP in {filename}")
     for required in REQUIRED:
         if required not in files:

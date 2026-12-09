@@ -9,7 +9,7 @@
 ## 提供什么
 
 - **sing-box mode**：启用已支持的节点，输出 sing-box JSON 或 Shadowrocket URI 订阅。
-- **Clash mode**：针对锁定版本的 Mihomo 生成兼容节点及 YAML，整合选择组与自动选择组。
+- **Clash mode**：针对锁定版本的 Mihomo 生成兼容节点及 YAML，整合选择组与自动选择组；YAML 内建 `dns`（fake-ip）与 `sniffer`，导入即用，无需在客户端手动开启 DNS 覆写。
 - **每机订阅托管**：同一随机令牌，三种输出格式，不经第三方转换器。
 - **无需域名**：IP HTTPS 证书与自动续期；证书失败时停止，不降级 HTTP。
 - **最小公网暴露**：HTTPS 仅转发 `/sub/` 随机令牌订阅路径，其余路径（含 `/traffic`）对公网一律返回 404；单机本月上传、下载总量通过订阅响应头同步给客户端。
@@ -88,6 +88,8 @@ sudo spark urls --manifest /opt/gcp-proxy-spark/current/manifest.json
 ```
 
 同一令牌通过 `?format=singbox`、`?format=clash`、`?format=shadowrocket` 获取不同载荷。没有一个载荷能通用所有客户端。sing-box 输出是本地 mixed 代理配置，不自动接管设备 TUN/VPN；移动端可能需要在客户端启用 VPN/TUN 设置。
+
+Clash/Mihomo 载荷已内建 `dns`（`enable: true`、`enhanced-mode: fake-ip`、公共 DoH 解析与 `fallback-filter`）和 `sniffer`（HTTP/TLS/QUIC 域名嗅探、`override-destination`），导入后 TUN 模式下的直连 DNS 与分流可开箱使用，不需要再在客户端手动打开 DNS 覆写。该行为按锁定核心版本的配置格式生成，Clash Party、Clash Verge 等具体 GUI 客户端的实际表现仍需真机验证。
 
 公网 HTTPS 仅开放 `/sub/<令牌>` 订阅接口，不提供公开流量页面（访问 `/traffic` 等其他路径对公网一律返回 404）。订阅地址相当于密码，不要贴在 issue、截图或公开日志里。
 

@@ -8,6 +8,8 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener, ProxyHandler
 
+import yaml
+
 from spark.core import atomic_json
 from spark.traffic import advance, counter_key
 from spark.web import handler
@@ -46,6 +48,14 @@ class WebTests(unittest.TestCase):
                 self.assertIn("upload=1234", r.headers["subscription-userinfo"])
                 self.assertNotIn("expire=", r.headers["subscription-userinfo"])
                 self.assertEqual(r.headers["Cache-Control"], "no-store")
+
+    def test_clash_subscription_ships_dns_and_sniffer(self):
+        with self.get(self.sub + "?format=clash") as r:
+            payload = yaml.safe_load(r.read())
+        self.assertIs(payload["dns"]["enable"], True)
+        self.assertEqual(payload["dns"]["enhanced-mode"], "fake-ip")
+        self.assertIs(payload["sniffer"]["enable"], True)
+        self.assertIs(payload["sniffer"]["override-destination"], True)
 
     def test_invalid_token_404(self):
         with self.assertRaises(HTTPError) as e:

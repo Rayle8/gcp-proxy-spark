@@ -8,6 +8,8 @@
 
 sing-box JSON 是可运行的本地 mixed 代理配置，监听 127.0.0.1:2080；没有 TUN、全局系统代理或规则数据库下载。GUI 客户端的 TUN 接管由客户端设置完成。
 
+Clash/Mihomo YAML 除节点、代理组和规则外，内建 `dns`（`enable: true`、`enhanced-mode: fake-ip`、公共 DoH/DoT 解析与 `fallback-filter`）和 `sniffer`（HTTP/TLS/QUIC、`override-destination`）。导入后客户端无需手动开启 DNS 覆写或域名嗅探；该格式按 Mihomo 1.19.33 校验，Clash Party、Clash Verge 等具体 GUI 是否按预期生效仍需真机验证，不能据此宣称全客户端兼容。sing-box 与 Shadowrocket 输出不包含这两段，行为与之前一致。
+
 Shadowrocket 使用 Base64 换行 URI 列表，各协议分别编码。v1 的测试验证 URI 结构与认证字段，但未声明某个 Shadowrocket 版本已经真机导入。请实际验证 VLESS Reality、AnyTLS、Hysteria2、TUIC、VMess 后记录客户端版本；不要用“URI 能解析”替代“能联网”。
 
 节点推荐是保守经验标签：TCP 节点优先，UDP 节点明确网络要求，VMess 无 TLS 为手工开启兼容项。没有来自中国大陆的独立探测，不能标注全国通用、必通或实测延迟排名。管理员可据自己的测试调整 priority 并在自己的运维记录注明来源和日期。
